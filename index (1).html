@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Rules Quiz</title>
+<style>
+:root{--ground:#F5F6F2;--ink:#14232E;--muted:#51606B;--line:#CBD2CA;--chip:#E6EAE4;--accent:#0B6B4F;--accent-dark:#084D39;--good-bg:#DDF1E7;--good-ink:#0B5A42;--bad-bg:#FBE6E3;--bad-ink:#8A2A1E;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.4}
+main{max-width:480px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px;min-height:100vh}
+a{color:var(--accent)} a:hover{color:var(--accent-dark)}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:15px;font-weight:700}
+.chip{font-size:13px;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:13px;font-weight:500;background:var(--chip);border-radius:999px;padding:6px 12px}
+.pill.hard{background:var(--accent);color:#fff;font-weight:600}
+h1.q{margin:0;font-size:22px;line-height:1.35;font-weight:600}
+.opts{display:flex;flex-direction:column;gap:12px}
+.opt{display:flex;align-items:center;gap:14px;min-height:64px;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:500 16px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:left;color:var(--ink);cursor:pointer;width:100%}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt:focus-visible,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.opt .l{flex:none;width:32px;height:32px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.opt.right{border:2px solid var(--accent)} .opt.right .l{background:var(--accent);color:#fff}
+.opt.wrong{border:2px solid var(--bad-ink);background:var(--bad-bg)} .opt.wrong .l{background:var(--bad-ink);color:#fff}
+.opt:disabled{cursor:default}
+.banner{display:flex;align-items:center;gap:12px;border-radius:14px;padding:16px}
+.banner.good{background:var(--good-bg);color:var(--good-ink)} .banner.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.banner h1{margin:0;font-size:22px;font-weight:700}
+.card{background:var(--card);border:1px solid #D9DED8;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card .t{font-size:13px;font-weight:600;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.row b{font-size:15px}
+.bar{height:10px;border-radius:999px;background:var(--chip)} .bar i{display:block;height:10px;border-radius:999px;background:var(--accent)}
+.small{font-size:12px;color:var(--muted)}
+.foot{margin-top:auto;font-size:14px;color:var(--muted);text-align:center;padding-top:8px}
+.btns{display:flex;gap:12px}
+.btn{flex:1;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:600 15px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);cursor:pointer}
+.test{font-size:13px;background:#FFF3CD;border-radius:10px;padding:8px 12px}
+.badge-new{background:#EFE6FA;color:#3F1C73;border-radius:14px;padding:12px 16px;font-weight:600;font-size:15px}
+.stars{display:flex;gap:2px;flex-wrap:wrap}
+.star{min-width:44px;min-height:44px;font-size:30px;line-height:1;background:none;border:0;color:#CBD2CA;cursor:pointer;padding:0}
+.star.on{color:#B45309}
+.star:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--muted)}
+.field select,.field textarea{font:400 16px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px;background:#fff;width:100%}
+.field textarea{min-height:80px;resize:vertical}
+.thanks{font-size:14px;color:var(--good-ink);font-weight:600}
+.err{font-size:14px;color:var(--bad-ink);font-weight:600}
+</style>
+</head>
+<body>
+<main id="app"><div class="foot">Loading today's question...</div></main>
+<script>
+const SUPABASE_URL = 'https://bdrcphgcbhhixlxixerj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_D0Jj0YFjQkYylMS6r_qQ9Q_dEslnCLe';
+
+// Weekday -> category, label. getDay(): 0 = Sunday ... 6 = Saturday
+const DAYS = {
+  1: { cat: 'elementary',  name: 'Monday',    level: 'Elementary' },
+  2: { cat: 'true_false',  name: 'Tuesday',   level: 'True/False' },
+  3: { cat: 'easy',        name: 'Wednesday', level: 'Easy' },
+  4: { cat: 'medium',      name: 'Thursday',  level: 'Medium' },
+  5: { cat: 'stall_count', name: 'Friday',    level: 'Stall Count' },
+  6: { cat: 'hard',        name: 'Saturday',  level: 'Hard' },
+  0: { cat: 'expert',      name: 'Sunday',    level: 'Expert' }
+};
+const TIERS = [{ n: 10, name: 'Bronze' }, { n: 15, name: 'Silver' }, { n: 50, name: 'Gold' }, { n: 100, name: 'Legend' }];
+const STORE_KEY = 'usauRulesQuiz.v1';
+const ANCHOR_DAY = Date.UTC(2026, 0, 1) / 86400000;
+
+const params = new URLSearchParams(location.search);
+const TEST_DAY = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') || '') ? params.get('day') : null;
+
+function today() {
+  if (TEST_DAY) { const [y, m, d] = TEST_DAY.split('-').map(Number); return new Date(y, m - 1, d); }
+  return new Date();
+}
+const pad = n => String(n).padStart(2, '0');
+const ymd = dt => dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+const dayNum = dt => Math.floor(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()) / 86400000);
+function addDays(dt, n) { const c = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()); c.setDate(c.getDate() + n); return c; }
+
+// ---------- question rotation (same question for everyone on a given day) ----------
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffled(n, seed) { const a = Array.from({ length: n }, (_, i) => i); const r = mulberry32(seed); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pickIndex(n, dateObj, cat) {
+  const occ = Math.floor((dayNum(dateObj) - ANCHOR_DAY) / 7);   // which occurrence of this weekday
+  const cycle = Math.floor(occ / n), pos = ((occ % n) + n) % n;
+  return shuffled(n, hash(cat + ':' + cycle))[pos];            // every question used once per cycle
+}
+
+// ---------- saved data on this device ----------
+function load() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } }
+function save(s) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {} }
+if (params.get('reset') === '1') { try { localStorage.removeItem(STORE_KEY); } catch (e) {} }
+
+// ---------- Supabase ----------
+const H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+async function getQuestions(cat) {
+  const r = await fetch(SUPABASE_URL + '/rest/v1/questions?select=*&category=eq.' + cat + '&order=id', { headers: H });
+  if (!r.ok) throw new Error('Could not load questions');
+  return r.json();
+}
+async function sendAnswer(date, qid, chosen, ok) {
+  if (TEST_DAY) return;
+  try { await fetch(SUPABASE_URL + '/rest/v1/answers', { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ play_date: date, question_id: qid, chosen, is_correct: ok }) }); } catch (e) {}
+}
+async function getStats(date, qid) {
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/question_stats', { method: 'POST', headers: H, body: JSON.stringify({ q: qid, d: date }) });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return rows && rows[0] ? rows[0] : null;
+  } catch (e) { return null; }
+}
+
+// ---------- helpers ----------
+const $app = document.getElementById('app');
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) { if (k === 'class') e.className = attrs[k]; else if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  kids.flat().forEach(c => { if (c != null) e.append(c.nodeType ? c : document.createTextNode(c)); });
+  return e;
+}
+function tierInfo(count) {
+  let reached = null, next = TIERS[0];
+  for (let i = 0; i < TIERS.length; i++) { if (count >= TIERS[i].n) { reached = TIERS[i]; next = TIERS[i + 1] || null; } }
+  return { reached, next };
+}
+function header(state) {
+  return el('div', { class: 'top' }, el('div', { class: 'brand', text: 'Daily Rules Quiz' }),
+    el('div', { class: 'chip', text: (state.streak && state.streak.count ? state.streak.count : 0) + '-day streak' }));
+}
+
+
+// ---------- feedback: rate and flag a question ----------
+async function sendFeedback(body) {
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/question_feedback', { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify(body) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+const FLAG_REASONS = ['The answer seems wrong', 'The wording is unclear', 'The rule has changed', 'The rule link is wrong', 'Something else'];
+
+function feedbackCard(ctx) {
+  const { q, state } = ctx;
+  state.feedback = state.feedback || {};
+  const fb = state.feedback[q.id] || {};
+  const card = el('div', { class: 'card' }, el('div', { class: 't', text: 'Help improve this question' }));
+
+  // rating
+  const starRow = el('div', { class: 'stars', role: 'group', 'aria-label': 'Rate this question from 1 to 5 stars' });
+  const ratingMsg = el('div', { class: 'small' });
+  const stars = [];
+  function paint(n) { stars.forEach((b, i) => b.classList.toggle('on', i < n)); }
+  for (let i = 1; i <= 5; i++) {
+    const b = el('button', { class: 'star', type: 'button', 'aria-label': i + (i === 1 ? ' star' : ' stars'), text: '\u2605' });
+    b.addEventListener('click', async () => {
+      if (state.feedback[q.id] && state.feedback[q.id].rating) return;
+      paint(i);
+      ratingMsg.className = 'small'; ratingMsg.textContent = 'Saving...';
+      const ok = await sendFeedback({ question_id: q.id, kind: 'rating', rating: i });
+      if (ok) {
+        state.feedback[q.id] = { ...(state.feedback[q.id] || {}), rating: i }; save(state);
+        stars.forEach(s => s.disabled = true);
+        ratingMsg.className = 'thanks'; ratingMsg.textContent = 'Thanks for rating this question.';
+      } else {
+        paint(0); ratingMsg.className = 'err'; ratingMsg.textContent = 'Could not save your rating. Please try again.';
+      }
+    });
+    stars.push(b); starRow.append(b);
+  }
+  if (fb.rating) { paint(fb.rating); stars.forEach(s => s.disabled = true); ratingMsg.className = 'thanks'; ratingMsg.textContent = 'Thanks for rating this question.'; }
+  card.append(el('div', { class: 'small', text: 'How good was this question?' }), starRow, ratingMsg);
+
+  // flag
+  const flagBox = el('div', {});
+  const flagBtn = el('button', { class: 'btn', type: 'button', text: 'Flag a problem' });
+  const form = el('div', { class: 'card', style: 'display:none;margin-top:12px;background:#FAFAF7' });
+  const sel = el('select', { id: 'flag-reason' }, FLAG_REASONS.map(r => el('option', { value: r, text: r })));
+  const note = el('textarea', { id: 'flag-note', maxlength: '500', placeholder: 'Optional: tell us more' });
+  const sendBtn = el('button', { class: 'btn', type: 'button', text: 'Send flag' });
+  const cancelBtn = el('button', { class: 'btn', type: 'button', text: 'Cancel' });
+  const flagMsg = el('div', { class: 'small' });
+  form.append(
+    el('label', { class: 'field', for: 'flag-reason' }, 'What is wrong?', sel),
+    el('label', { class: 'field', for: 'flag-note' }, 'Details', note),
+    el('div', { class: 'btns' }, sendBtn, cancelBtn), flagMsg);
+  flagBtn.addEventListener('click', () => { form.style.display = 'flex'; flagBtn.style.display = 'none'; sel.focus(); });
+  cancelBtn.addEventListener('click', () => { form.style.display = 'none'; flagBtn.style.display = ''; });
+  sendBtn.addEventListener('click', async () => {
+    sendBtn.disabled = true; flagMsg.className = 'small'; flagMsg.textContent = 'Sending...';
+    const ok = await sendFeedback({ question_id: q.id, kind: 'flag', reason: sel.value, comment: note.value.trim() || null });
+    if (ok) {
+      state.feedback[q.id] = { ...(state.feedback[q.id] || {}), flagged: true }; save(state);
+      form.style.display = 'none'; flagBox.replaceChildren(el('div', { class: 'thanks', text: 'Thanks. Your flag was sent and will be reviewed.' }));
+    } else { sendBtn.disabled = false; flagMsg.className = 'err'; flagMsg.textContent = 'Could not send. Please try again.'; }
+  });
+  if (fb.flagged) flagBox.append(el('div', { class: 'thanks', text: 'Thanks. Your flag was sent and will be reviewed.' }));
+  else flagBox.append(flagBtn, form);
+  card.append(flagBox);
+  return card;
+}
+
+// ---------- screens ----------
+function showQuestion(ctx) {
+  const { q, day, state } = ctx;
+  const opts = ['A', 'B', 'C', 'D'].filter(L => q['option_' + L.toLowerCase()]);
+  const buttons = opts.map(L => {
+    const b = el('button', { class: 'opt', type: 'button' }, el('span', { class: 'l', text: L }), q['option_' + L.toLowerCase()]);
+    b.addEventListener('click', () => answer(ctx, L));
+    return b;
+  });
+  $app.replaceChildren(
+    header(state),
+    TEST_DAY ? el('div', { class: 'test', text: 'Test mode: pretending today is ' + TEST_DAY + '. Answers are not sent to the country totals.' }) : null,
+    el('div', { class: 'pills' }, el('span', { class: 'pill', text: day.name }), el('span', { class: 'pill hard', text: day.level }), el('span', { class: 'pill', text: q.topic })),
+    el('h1', { class: 'q', text: q.question }),
+    el('div', { class: 'opts' }, buttons),
+    el('div', { class: 'foot', text: 'Answer to see how the rest of the country did.' })
+  );
+}
+
+function answer(ctx, chosen) {
+  const { q, dateStr, state } = ctx;
+  const ok = chosen === q.correct;
+  state.answers = state.answers || {};
+  state.answers[dateStr] = { qid: q.id, chosen, ok };
+  // streak counts answering, correct or not
+  const last = state.streak && state.streak.last;
+  const yesterday = ymd(addDays(today(), -1));
+  const count = last === yesterday ? state.streak.count + 1 : 1;
+  state.streak = { count, last: dateStr };
+  // topic badges count unique correct questions per topic
+  state.topics = state.topics || {};
+  let newTier = null;
+  if (ok) {
+    const set = new Set(state.topics[q.topic] || []);
+    const before = set.size; set.add(q.id);
+    state.topics[q.topic] = [...set];
+    if (set.size > before) { const t = TIERS.find(t => t.n === set.size); if (t) newTier = t; }
+  }
+  save(state);
+  sendAnswer(dateStr, q.id, chosen, ok);
+  showResult(ctx, { chosen, ok }, newTier);
+}
+
+async function showResult(ctx, res, newTier) {
+  const { q, day, state, dateStr } = ctx;
+  const letters = ['A', 'B', 'C', 'D'].filter(L => q['option_' + L.toLowerCase()]);
+  const optEls = letters.map(L => {
+    let cls = 'opt';
+    if (L === q.correct) cls += ' right'; else if (L === res.chosen) cls += ' wrong';
+    const b = el('button', { class: cls, type: 'button', disabled: '' }, el('span', { class: 'l', text: L }), q['option_' + L.toLowerCase()]);
+    return b;
+  });
+  const topicSet = (state.topics && state.topics[q.topic]) || [];
+  const ti = tierInfo(topicSet.length);
+  const badgeText = ti.next ? topicSet.length + ' of ' + ti.next.n + ' to ' + ti.next.name : (ti.reached ? ti.reached.name + ' reached' : '');
+  const badgePct = ti.next ? Math.min(100, Math.round(topicSet.length / ti.next.n * 100)) : 100;
+  const tomorrow = DAYS[addDays(today(), 1).getDay()];
+  const statsBox = el('div', { class: 'card', id: 'stats' }, el('div', { class: 't', text: 'How the country did' }), el('div', { class: 'small', text: 'Loading...' }));
+
+  $app.replaceChildren(
+    header(state),
+    el('div', { class: 'banner ' + (res.ok ? 'good' : 'bad') }, el('h1', { text: res.ok ? 'Correct' : 'Not quite' })),
+    newTier ? el('div', { class: 'badge-new', text: 'New badge: ' + newTier.name + ' in ' + q.topic + '!' }) : null,
+    el('div', { class: 'opts' }, optEls),
+    el('div', { class: 'card' }, el('div', { class: 't', text: 'Why' }), el('div', { text: q.explanation }),
+      q.rule_link ? el('a', { href: q.rule_link, target: '_blank', rel: 'noopener', text: 'Read ' + (q.rule || 'the rule') }) : null),
+    statsBox,
+    el('div', { class: 'card' }, el('div', { class: 'row' }, el('span', { class: 't', text: q.topic + ' badge' }), el('b', { text: badgeText })),
+      el('div', { class: 'bar' }, el('i', { style: 'width:' + badgePct + '%' })),
+      ti.reached ? el('div', { class: 'small', text: 'Current tier: ' + ti.reached.name }) : null),
+    feedbackCard(ctx),
+    el('div', { class: 'foot', text: 'Next question tomorrow: ' + tomorrow.level })
+  );
+
+  const s = await getStats(dateStr, q.id);
+  const box = document.getElementById('stats');
+  if (!box) return;
+  if (s && s.total > 0) {
+    const pct = Math.round(s.correct / s.total * 100);
+    box.replaceChildren(el('div', { class: 'row' }, el('span', { class: 't', text: 'How the country did' }), el('b', { text: pct + '% correct' })),
+      el('div', { class: 'bar' }, el('i', { style: 'width:' + pct + '%' })),
+      el('div', { class: 'small', text: s.total + ' answer' + (s.total === 1 ? '' : 's') + ' so far today' }));
+  } else {
+    box.replaceChildren(el('div', { class: 't', text: 'How the country did' }),
+      el('div', { class: 'small', text: TEST_DAY ? 'Not counted in test mode.' : 'Totals will show here once more people have answered.' }));
+  }
+}
+
+// ---------- start ----------
+(async function init() {
+  try {
+    const dt = today(), day = DAYS[dt.getDay()], dateStr = ymd(dt);
+    const pool = await getQuestions(day.cat);
+    if (!pool.length) { $app.replaceChildren(el('div', { class: 'foot', text: 'No questions found for ' + day.level + ' yet.' })); return; }
+    const q = pool[pickIndex(pool.length, dt, day.cat)];
+    const state = load();
+    const ctx = { q, day, state, dateStr };
+    const prior = state.answers && state.answers[dateStr];
+    if (prior && prior.qid === q.id) showResult(ctx, { chosen: prior.chosen, ok: prior.ok }, null);
+    else showQuestion(ctx);
+  } catch (e) {
+    $app.replaceChildren(el('div', { class: 'foot', text: 'Sorry, the quiz could not load. Please try again in a moment.' }));
+  }
+})();
+</script>
+</body>
+</html>
